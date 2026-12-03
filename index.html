@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trivia Día de las Madres</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a warm, festive party game for a Mother's Day event
+   IDEA a live game show: big screen for the room, colour buttons on each phone
+   PICTURE the game itself: QR card + carnations in the lobby, giant answer tiles in play
+   COLOUR raspberry ground, blush support, gold accent; four answer colours
+   TYPE Fredoka display + Nunito text
+   LAYOUT host: QR left, title and players right; phone: one column, buttons fill the screen */
+:root{color-scheme:dark;--bg:#8c0f3e;--deep:#5e0828;--ink:#fff;--blush:#ffd3df;--gold:#ffc53d;--a0:#e21b3c;--a1:#1368ce;--a2:#c47f00;--a3:#26890c;--panel:rgba(255,255,255,.1)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg) radial-gradient(120% 80% at 80% 0%,#b0174f 0%,transparent 60%);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:Fredoka,Nunito,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.08;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:48px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.btn{background:var(--gold);color:#3a0418;font-family:Fredoka,sans-serif;font-weight:600;font-size:20px;padding:12px 28px;box-shadow:0 5px 0 #b8860b}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b8860b}
+.ghost{background:var(--panel);color:#fff;padding:10px 18px;font-weight:700;font-size:15px}
+#app{min-height:100%;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px max(4vw,16px);font-weight:800;color:var(--blush)}
+.bar .brand{font-family:Fredoka,sans-serif;font-size:18px}
+.bar .tools{display:flex;gap:8px;flex-wrap:wrap}
+.main{flex:1;display:flex;flex-direction:column;padding:0 max(4vw,16px) max(3vw,16px)}
+.splash{flex:1;display:grid;place-items:center;font-family:Fredoka,sans-serif;font-size:24px;color:var(--blush)}
+.lobby{flex:1;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;position:relative}
+.qrcard{background:#fff;color:#3a0418;border-radius:28px;padding:22px;text-align:center;box-shadow:0 18px 0 var(--deep);width:min(340px,100%)}
+.qrcard #qr{display:grid;place-items:center;aspect-ratio:1}
+.qrcard #qr img,.qrcard #qr canvas{width:100%!important;height:auto!important}
+.qrcard .cap{font-family:Fredoka,sans-serif;font-weight:600;font-size:22px;margin:10px 0 2px}
+.qrcard .url{font-size:13px;overflow-wrap:anywhere;color:#7a3550;margin:0}
+.lobby h1{font-size:clamp(36px,5vw,64px)}
+.lobby .sub{color:var(--blush);font-size:19px;margin:12px 0 22px}
+.count{font-family:Fredoka,sans-serif;font-size:22px;margin-bottom:12px}
+.count b{font-size:44px;color:var(--gold);margin-right:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px;max-height:30vh;overflow:auto}
+.chip{background:#fff;color:#3a0418;font-weight:800;border-radius:999px;padding:6px 14px;animation:pop .35s ease-out}
+.empty{color:var(--blush);font-style:italic}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.flowers{position:absolute;right:-10px;bottom:-10px;width:min(300px,30vw);pointer-events:none;opacity:.95}
+@media(max-width:760px){.lobby{grid-template-columns:1fr;justify-items:center;text-align:center}.chips{justify-content:center}.flowers{display:none}}
+</style>
+<style>
+.hq{flex:1;display:flex;flex-direction:column;gap:clamp(14px,2.4vw,28px)}
+.hq .meta{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.pill{background:var(--panel);border-radius:999px;padding:8px 18px;font-weight:800;white-space:nowrap}
+.ring{position:relative;width:96px;height:96px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:Fredoka,sans-serif;font-size:38px}
+.qt{background:#fff;color:#2b0312;border-radius:24px;padding:clamp(20px,3vw,36px);font-size:clamp(24px,3.3vw,42px);text-align:center;box-shadow:0 10px 0 var(--deep)}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,1.5vw,18px);flex:1}
+.opt{display:flex;align-items:center;gap:16px;border-radius:18px;padding:18px 22px;color:#fff;font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(19px,2.3vw,30px);line-height:1.15;min-height:88px;position:relative;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2);transition:opacity .3s,transform .3s}
+.opt svg{width:clamp(30px,3vw,44px);height:clamp(30px,3vw,44px);flex:none}
+.opt.dim{opacity:.28}
+.opt.win{transform:scale(1.02);outline:5px solid #fff}
+.opt .n{margin-left:auto;font-size:.9em;background:rgba(0,0,0,.25);border-radius:12px;padding:2px 12px;white-space:nowrap}
+.c0{background:var(--a0)}.c1{background:var(--a1)}.c2{background:var(--a2)}.c3{background:var(--a3)}
+.foot{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.rev{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(14px,2vw,28px);flex:1}
+.rev .opts{grid-template-columns:1fr;flex:none}
+.board{background:var(--panel);border-radius:22px;padding:20px}
+.board h3{font-size:24px;margin-bottom:12px;color:var(--gold)}
+.row{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;font-weight:800;font-size:19px}
+.row:nth-child(odd){background:rgba(255,255,255,.07)}
+.row .s{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){.opts,.rev{grid-template-columns:1fr}.ring{width:72px;height:72px}.ring b{font-size:28px}}
+.pod{flex:1;display:flex;flex-direction:column;align-items:center;gap:20px}
+.pod h1{font-size:clamp(34px,5vw,60px);text-align:center}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,200px));align-items:end;gap:14px;width:100%;justify-content:center}
+.step{text-align:center}
+.step .who{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(18px,2.2vw,26px);overflow-wrap:anywhere}
+.step .pts{color:var(--blush);font-weight:800;margin-bottom:8px}
+.step .blk{border-radius:16px 16px 0 0;display:grid;place-items:start center;padding-top:12px;font-family:Fredoka,sans-serif;font-size:48px;color:#3a0418}
+.p1 .blk{height:200px;background:var(--gold)}.p2 .blk{height:140px;background:#f1f1f1}.p3 .blk{height:100px;background:#f2a679}
+.rest{width:min(560px,100%)}
+</style>
+<style>
+.ph{flex:1;display:flex;flex-direction:column;gap:16px;max-width:560px;width:100%;margin:0 auto}
+.card{background:#fff;color:#2b0312;border-radius:24px;padding:24px;box-shadow:0 10px 0 var(--deep)}
+.card h2{font-size:30px;margin-bottom:8px}
+.card p{margin:0 0 14px;color:#6a2a43}
+label{display:block;font-weight:800;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:20px;padding:12px 14px;border:2px solid #e3b5c5;border-radius:14px;margin-bottom:16px;color:#2b0312;background:#fff}
+.ph .btn{width:100%}
+.note{font-size:14px;color:var(--blush);text-align:center;margin:0}
+.big{flex:1;display:grid;place-items:center;text-align:center;padding:20px}
+.big h2{font-size:clamp(30px,8vw,44px);margin-bottom:10px}
+.big p{color:var(--blush);font-size:19px;margin:0}
+.badge{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;margin:0 auto 18px;background:var(--panel)}
+.badge svg{width:56px;height:56px}
+.ok{background:var(--a3)}.bad{background:var(--a0)}
+.tbar{height:12px;border-radius:99px;background:var(--panel);overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--gold);transition:width .2s linear}
+.pq{font-family:Fredoka,sans-serif;font-weight:600;font-size:20px;line-height:1.25}
+.pbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1;min-height:52vh}
+.pbtns button{color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;font-weight:800;font-size:16px;line-height:1.2;box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)}
+.pbtns svg{width:42px;height:42px}
+.score{font-family:Fredoka,sans-serif;font-size:56px;color:var(--gold);line-height:1}
+.ans{background:#fff;color:#2b0312;border-radius:16px;padding:12px 16px;font-weight:800;margin-top:16px}
+</style>
+
+<div id="app"><div class="splash">Preparando la trivia…</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const Q=[
+ {q:'Quieres tomarle una foto a tu hijo jugando y que el fondo salga borroso para que él sea el protagonista. ¿Qué debes ajustar?',o:['El enfoque','Manos libres','Videos más estables','Estudio Creativo'],c:0},
+ {q:'Tomaste una selfie rápida en la mañana y quieres darle un toque más cálido y luminoso antes de subirla al grupo familiar. ¿Qué usas?',o:['Edición Generativa','Personaliza tu foto con filtro','My FanCam','Videos más estables'],c:1},
+ {q:'Tu hijo hizo un dibujo en papel y quieres convertirlo en una ilustración mágica o sticker para compartirlo. ¿Qué herramienta de Galaxy AI usas?',o:['Estudio Creativo','Enfoque','My FanCam','Manos libres'],c:0},
+ {q:'Hiciste una foto hermosa en el parque, pero alguien desconocido se cruzó justo detrás de tu familia. ¿Qué función de Galaxy AI te ayuda a arreglarla?',o:['Personaliza tu foto con filtro','Edición de fotos','Videos más estables','Enfoque'],c:1},
+ {q:'Estás sola con tus hijos, apoyas el teléfono en una mesa y quieres tomar la foto familiar sin correr por el temporizador. ¿Qué función te salva?',o:['My FanCam','Estudio Creativo','Manos libres','Edición Generativa'],c:2},
+ {q:'En la foto del cumpleaños, el pastel quedó muy a la esquina y quieres moverlo o rellenar el fondo para que se vea centrado. ¿Qué herramienta usas?',o:['Edición Generativa','Enfoque','Personaliza tu foto con filtro','Manos libres'],c:0},
+ {q:'Estás en la presentación escolar o partido de tu hijo entre mucha gente y quieres grabar un video enfocado solo en él. ¿Qué función es ideal?',o:['Estudio Creativo','My FanCam','Edición de fotos','Enfoque'],c:1},
+ {q:'Vas caminando rápido detrás de tu hijo mientras da sus primeros pasos o anda en bicicleta y quieres que el video no salga movido. ¿Qué necesitas?',o:['Personaliza tu foto con filtro','Manos libres','Videos más estables con bloqueo del horizonte','Estudio Creativo'],c:2}
+];
+const T=15, N=Q.length;
+const SH=[
+ '<svg viewBox="0 0 40 40"><path d="M20 5 36 34H4z" fill="#fff"/></svg>',
+ '<svg viewBox="0 0 40 40"><path d="M20 3 37 20 20 37 3 20z" fill="#fff"/></svg>',
+ '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#fff"/></svg>',
+ '<svg viewBox="0 0 40 40"><rect x="6" y="6" width="28" height="28" rx="3" fill="#fff"/></svg>'];
+const CHECK='<svg viewBox="0 0 40 40"><path d="M9 21l7 7 15-16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CROSS='<svg viewBox="0 0 40 40"><path d="M11 11l18 18M29 11 11 29" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>';
+const CLOCK='<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="#fff" stroke-width="4"/><path d="M20 11v10l6 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
+const app=document.getElementById('app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pts=ms=>Math.round(1000*(1-Math.min(Math.max(ms,0),T*1000)/(T*1000)/2));
+const ss={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const params=new URLSearchParams(location.search);
+const JOIN=params.get('j');
+let HID='';
+const joinUrl=()=>location.origin+location.pathname+'?j='+encodeURIComponent(HID);
+const isFile=location.protocol==='file:';
+let peer=null, mode='', H=null, P=null, S=null, online=new Set(), conns=new Map(), hconn=null;
+
+/* ---------- flowers (lobby picture) ---------- */
+const flower=(x,y,r,col,rot)=>{let p='';for(let i=0;i<10;i++)p+=`<ellipse cx="0" cy="${-r*.55}" rx="${r*.32}" ry="${r*.55}" fill="${col}" transform="rotate(${i*36+rot})"/>`;
+ return `<g transform="translate(${x} ${y})">${p}<circle r="${r*.32}" fill="#fff3c4"/><circle r="${r*.14}" fill="#ffc53d"/></g>`};
+const FLOWERS=`<svg class="flowers" viewBox="0 0 300 300" aria-hidden="true">
+ <path d="M150 300C150 230 120 190 95 150M165 300c0-70 30-110 70-140M150 300c0-90 5-140 10-190" stroke="#2f7a3a" stroke-width="7" fill="none" stroke-linecap="round"/>
+ <path d="M120 230c-30-10-45-30-45-30s30-5 50 15zM190 220c25-15 50-12 50-12s-15 25-45 25z" fill="#3c9a48"/>
+ ${flower(95,145,46,'#ff8fab',0)}${flower(235,158,40,'#ffb3c6',18)}${flower(160,105,54,'#ff5c8a',9)}</svg>`;
+
+/* ---------- HOST ---------- */
+let qrNode=null;
+function qr(){if(qrNode)return qrNode;qrNode=document.createElement('div');qrNode.id='qr';if(!HID){qrNode.textContent='Preparando código…';return qrNode}
+ if(typeof QRCode!=='undefined'){try{new QRCode(qrNode,{text:joinUrl(),width:600,height:600,colorDark:'#3a0418',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}catch(e){qrNode.textContent='No se pudo crear el QR'}}
+ else qrNode.textContent='Código QR no disponible';return qrNode}
+function newGame(){const old=H?H.pl:{};H={g:Math.random().toString(36).slice(2,8),ph:'lobby',qi:-1,dl:0,pl:{}};
+ for(const k in old)H.pl[k]={nm:old[k].nm,a:{}};pub();rH()}
+function total(pk){const a=H.pl[pk].a;let s=0;for(let i=0;i<=H.qi;i++){if(i===H.qi&&H.ph==='q')break;const x=a['q'+i];if(x&&x[0]===Q[i].c)s+=pts(x[1])}return s}
+function ranking(){return Object.keys(H.pl).filter(k=>H.pl[k].nm).map(k=>[k,H.pl[k].nm,total(k)]).sort((a,b)=>b[2]-a[2])}
+function stateFor(pk,rk){const st={t:'st',g:H.g,ph:H.ph,qi:H.qi,n:N,c:H.ph==='rev'?Q[H.qi].c:null,my:null};
+ if(H.ph==='rev'||H.ph==='end'){const i=rk.findIndex(x=>x[0]===pk);if(i>=0){const a=H.pl[pk].a['q'+H.qi];st.my=[rk[i][2],i+1,a&&a[0]===Q[H.qi].c?pts(a[1]):0,a?1:0]}}return st}
+function sendTo(pk,rk){const c=conns.get(pk);if(c&&c.open){try{c.send(stateFor(pk,rk||ranking()))}catch(e){}}}
+function pub(){const rk=ranking();for(const pk of conns.keys())sendTo(pk,rk)}
+function present(){return Object.keys(H.pl).filter(k=>online.has(k))}
+function answered(){return present().filter(k=>H.pl[k].a['q'+H.qi]).length}
+function startQ(i){H.qi=i;H.ph='q';H.dl=Date.now()+T*1000;pub();rH()}
+function endQ(){if(H.ph!=='q')return;H.ph='rev';pub();rH()}
+function next(){if(H.ph==='lobby')startQ(0);else if(H.ph==='q')endQ();else if(H.ph==='rev'){if(H.qi+1<N)startQ(H.qi+1);else{H.ph='end';pub();rH()}}else newGame()}
+function bar(){return `<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span><span class="tools"><span class="pill" id="pc">${present().length} conectadas</span><button class="ghost" id="fs">Pantalla completa</button></span></div>`}
+function rows(rk,from){return rk.map((x,i)=>`<div class="row"><span>${i+from}</span><span class="nm">${esc(x[1])}</span><span class="s">${x[2].toLocaleString('es')}</span></div>`).join('')}
+function rH(){
+ if(H.ph==='lobby'){
+  app.innerHTML=bar()+`<div class="main"><div class="lobby"><div class="qrcard"><div id="qrslot"></div><p class="cap">Escanea para jugar</p><p class="url">${HID?esc(joinUrl()):"Conectando…"}</p><p class="url" id="warn" style="color:#c2185b;font-weight:800;margin-top:8px">${isFile?"Este archivo está abierto desde tu computadora: los celulares no podrán entrar. Súbelo a un hosting y abre esa dirección.":""}</p></div>
+  <div><h1>¿Cuánto sabes de Galaxy AI?</h1><p class="sub">Trivia del Día de las Madres · ${N} preguntas · ${T} segundos cada una</p>
+  <div class="count"><b id="cnt">0</b>participantes</div><div class="chips" id="chips"></div>
+  <div class="foot" style="justify-content:flex-start"><button class="btn" id="go">Comenzar</button><button class="ghost" id="cp">Copiar enlace</button></div></div>${FLOWERS}</div></div>`;
+  document.getElementById('qrslot').replaceWith(qr());
+  document.getElementById('cp').onclick=e=>{navigator.clipboard?.writeText(joinUrl()).then(()=>e.target.textContent='Enlace copiado',()=>{})};
+ }else if(H.ph==='q'){const q=Q[H.qi];
+  app.innerHTML=bar()+`<div class="main"><div class="hq"><div class="meta"><span class="pill">Pregunta ${H.qi+1} de ${N}</span>
+  <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,.18)" stroke-width="10" fill="none"/><circle id="rg" cx="50" cy="50" r="44" stroke="#ffc53d" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="276.5"/></svg><b id="tl">${T}</b></div>
+  <span class="pill" id="na">0 respuestas</span></div><h2 class="qt">${esc(q.q)}</h2>
+  <div class="opts">${q.o.map((o,i)=>`<div class="opt c${i}">${SH[i]}<span>${esc(o)}</span></div>`).join('')}</div>
+  <div class="foot"><button class="ghost" id="go">Terminar tiempo</button></div></div></div>`;
+ }else if(H.ph==='rev'){const q=Q[H.qi],cnt=[0,0,0,0];for(const k in H.pl){const a=H.pl[k].a['q'+H.qi];if(a)cnt[a[0]]++}
+  const rk=ranking();
+  app.innerHTML=bar()+`<div class="main"><div class="hq"><div class="meta"><span class="pill">Pregunta ${H.qi+1} de ${N}</span><span class="pill">${cnt.reduce((a,b)=>a+b,0)} respuestas</span></div>
+  <div class="rev"><div><h2 class="qt" style="font-size:clamp(20px,2.4vw,30px);margin-bottom:18px">${esc(q.q)}</h2><div class="opts">${q.o.map((o,i)=>`<div class="opt c${i} ${i===q.c?'win':'dim'}">${i===q.c?CHECK:SH[i]}<span>${esc(o)}</span><span class="n">${cnt[i]}</span></div>`).join('')}</div></div>
+  <div class="board"><h3>${H.qi+1<N?'Así van':'Resultado final'}</h3>${rk.length?rows(rk.slice(0,5),1):'<p class="empty">Aún no hay participantes.</p>'}</div></div>
+  <div class="foot"><button class="btn" id="go">${H.qi+1<N?'Siguiente pregunta':'Ver podio'}</button></div></div></div>`;
+ }else{const rk=ranking(),st=[rk[1],rk[0],rk[2]],cl=['p2','p1','p3'],nn=[2,1,3];
+  app.innerHTML=bar()+`<div class="main"><div class="pod"><h1>¡Felicidades a nuestras ganadoras!</h1>
+  <div class="steps">${st.map((x,i)=>`<div class="step ${cl[i]}"><div class="who">${x?esc(x[1]):'—'}</div><div class="pts">${x?x[2].toLocaleString('es')+' pts':''}</div><div class="blk">${nn[i]}</div></div>`).join('')}</div>
+  ${rk.length>3?`<div class="board rest">${rows(rk.slice(3,10),4)}</div>`:''}
+  <div class="foot"><button class="btn" id="go">Jugar de nuevo</button></div></div></div>`}
+ document.getElementById('go').onclick=next;
+ document.getElementById('fs').onclick=()=>{try{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())?.catch?.(()=>{})}catch(e){}};
+ upd()}
+function upd(){
+ const pc=document.getElementById('pc');if(pc)pc.textContent=present().length+' conectadas';
+ if(H.ph==='lobby'){const ks=present();document.getElementById('cnt').textContent=ks.length;const ch=document.getElementById('chips');
+  const have=new Set([...ch.children].map(c=>c.dataset.k));
+  if(!ks.length)ch.innerHTML='<span class="empty">Esperando a las primeras participantes…</span>';else{ch.querySelector('.empty')?.remove();
+   [...ch.children].forEach(c=>{if(!ks.includes(c.dataset.k))c.remove()});
+   ks.forEach(k=>{const n=ch.querySelector(`[data-k="${CSS.escape(k)}"]`);if(n){n.textContent=H.pl[k].nm}else{const s=document.createElement('span');s.className='chip';s.dataset.k=k;s.textContent=H.pl[k].nm;ch.appendChild(s)}})}}
+ if(H.ph==='q'){const left=Math.max(0,(H.dl-Date.now())/1000);const tl=document.getElementById('tl');if(tl)tl.textContent=Math.ceil(left);
+  const rg=document.getElementById('rg');if(rg)rg.style.strokeDashoffset=276.5*(1-left/T);
+  const na=document.getElementById('na');if(na){const a=answered();na.textContent=a+(a===1?' respuesta':' respuestas')}}}
+function hostConn(conn){let pk=null;
+ conn.on('data',d=>{if(!d||typeof d!=='object')return;
+  if(d.t==='join'&&typeof d.pk==='string'){pk=d.pk.slice(0,12);const old=conns.get(pk);if(old&&old!==conn){try{old.close()}catch(e){}}conns.set(pk,conn);online.add(pk);
+   const nm=String(d.nm||'Participante').replace(/\s+/g,' ').trim().slice(0,18)||'Participante';
+   if(!H.pl[pk])H.pl[pk]={nm,a:{}};else H.pl[pk].nm=nm;sendTo(pk);upd();return}
+  if(d.t==='ans'&&pk&&H.pl[pk]&&H.ph==='q'&&d.qi===H.qi){const key='q'+H.qi,pl=H.pl[pk];if(pl.a[key]||Date.now()>H.dl+1500)return;
+   const c=d.c|0;if(c<0||c>3)return;pl.a[key]=[c,Math.max(0,Math.min(+d.ms||T*1000,T*1000))];
+   if(answered()===present().length)endQ();else upd()}});
+ const gone=()=>{if(pk&&conns.get(pk)===conn){conns.delete(pk);online.delete(pk);upd()}};
+ conn.on('close',gone);conn.on('error',gone)}
+function startHost(){mode='host';newGame();
+ let id=ss.get('tdm_host');if(!id){id='tdm-'+Math.random().toString(36).slice(2,10);ss.set('tdm_host',id)}
+ const open=pid=>{HID=pid;peer=new Peer(pid);
+  peer.on('open',()=>{qrNode=null;if(H.ph==='lobby')rH()});
+  peer.on('connection',hostConn);
+  peer.on('disconnected',()=>{setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
+  peer.on('error',e=>{if(e.type==='unavailable-id'){const n='tdm-'+Math.random().toString(36).slice(2,10);ss.set('tdm_host',n);try{peer.destroy()}catch(x){}open(n)}
+   else{const w=document.getElementById('warn');if(w)w.textContent='Problema de conexión ('+e.type+'). Revisa el internet y recarga la página.'}})};
+ open(id)}
+/* ---------- PLAYER ---------- */
+function pkey(){let k=ss.get('tdm_pk');if(!k){k=Math.random().toString(36).slice(2,10);ss.set('tdm_pk',k)}return k}
+function pJoin(){if(hconn&&hconn.open&&P.nm&&!P.solo){try{hconn.send({t:'join',pk:P.pk,nm:P.nm})}catch(e){}}}
+function connectHost(){if(P.solo)return;
+ let rt=0;const later=ms=>{clearTimeout(rt);rt=setTimeout(go,ms)};
+ const go=()=>{if(P.solo)return;if(hconn){try{hconn.close()}catch(e){}}try{hconn=peer.connect(JOIN,{reliable:true})}catch(e){later(3000);return}
+  hconn.on('open',()=>{P.linked=true;pJoin();rP(true)});
+  hconn.on('data',d=>{if(d&&d.t==='st')onHost(d)});
+  const lost=()=>{if(P.solo)return;P.linked=false;P.host=null;rP(true);later(2500)};
+  const me=hconn;hconn.on('close',()=>{if(hconn===me)lost()});hconn.on('error',()=>{})};
+ peer=new Peer();peer.on('open',go);peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+ peer.on('error',e=>{if(e.type==='peer-unavailable'){P.linked=false;P.host=null;rP(true);later(3000)}})}
+function shell(inner){app.innerHTML=`<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span>${P.nm?`<span class="pill" id="me"></span>`:''}</div><div class="main"><div class="ph">${inner}</div></div>`;
+ const me=document.getElementById('me');if(me)me.textContent=P.nm}
+function joinView(){
+ shell(`<div class="card"><h2>¡Hola, mamá!</h2><p>Pon tu nombre para entrar a la trivia de Galaxy AI. Son ${N} preguntas y tienes ${T} segundos para cada una.</p>
+ <form id="jf"><label for="nm">Tu nombre</label><input id="nm" maxlength="18" autocomplete="given-name" placeholder="Ej. Mariela" required><button class="btn" type="submit">Entrar</button></form></div>
+ <p class="note">Responde rápido: las respuestas correctas más veloces suman más puntos.</p>`);
+ const inp=document.getElementById('nm');inp.value=ss.get('tdm_nm')||'';
+ document.getElementById('jf').onsubmit=e=>{e.preventDefault();const v=inp.value.replace(/\s+/g,' ').trim().slice(0,18);if(!v)return;P.nm=v;ss.set('tdm_nm',v);
+  P.waitSince=Date.now();pJoin();rP(true)}}
+let lastKey='';
+function rP(force){
+ if(!P.nm){if(lastKey==='join'&&!force)return;lastKey='join';joinView();return}
+ if(P.solo){rSolo();return}
+ const h=P.host;
+ if(!h){const waited=Date.now()-(P.waitSince||0)>10000,k='wait'+waited+P.linked;if(k===lastKey&&!force)return;lastKey=k;
+  shell(`<div class="big"><div><div class="badge">${CLOCK}</div><h2>${P.linked?'Conectando…':'Buscando la pantalla del juego…'}</h2><p>Deja esta página abierta: entrarás en cuanto la pantalla del juego esté lista.</p>
+  ${waited?'<p style="margin-top:22px"><button class="btn" id="solo">Jugar sola en mi celular</button></p>':''}</div></div>`);
+  const b=document.getElementById('solo');if(b)b.onclick=startSolo;return}
+ const key='q'+h.qi,mine=P.a[key],k=[h.g,h.ph,h.qi,!!mine].join('|');
+ if(k===lastKey&&!force){tickP();return}lastKey=k;
+ if(h.ph==='lobby'){shell(`<div class="big"><div><div class="badge ok">${CHECK}</div><h2>¡Ya estás dentro!</h2><p>Busca tu nombre en la pantalla. La trivia empieza en un momento.</p></div></div>`)}
+ else if(h.ph==='q'){const q=Q[h.qi];
+  if(mine)shell(`<div class="big"><div><div class="badge c${mine[0]}">${SH[mine[0]]}</div><h2>¡Respuesta enviada!</h2><p>Elegiste “${esc(q.o[mine[0]])}”. Espera a que se acabe el tiempo.</p></div></div>`);
+  else{shell(`<div class="pill" style="align-self:flex-start">Pregunta ${h.qi+1} de ${h.n||N}</div><div class="tbar"><i id="tb"></i></div><div class="pq">${esc(q.q)}</div>
+   <div class="pbtns">${q.o.map((o,i)=>`<button class="c${i}" data-i="${i}">${SH[i]}<span>${esc(o)}</span></button>`).join('')}</div>`);
+   app.querySelectorAll('.pbtns button').forEach(b=>b.onclick=()=>answer(+b.dataset.i))}
+  tickP()}
+ else if(h.ph==='rev'||h.ph==='end'){const sc=h.my,q=Q[h.qi]||Q[N-1];
+  if(h.ph==='end'){shell(`<div class="big"><div><h2>¡Gracias por jugar, ${esc(P.nm)}!</h2>${sc?`<p>Terminaste en el puesto</p><div class="score" style="margin:10px 0">${sc[1]}°</div><p>${sc[0].toLocaleString('es')} puntos</p>`:'<p>Mira el podio en la pantalla.</p>'}</div></div>`);return}
+  const ok=mine&&mine[0]===q.c;
+  shell(`<div class="big"><div><div class="badge ${ok?'ok':'bad'}">${ok?CHECK:mine?CROSS:CLOCK}</div><h2>${ok?'¡Correcto!':mine?'Esta vez no':'Se acabó el tiempo'}</h2>
+  ${ok&&sc?`<div class="score">+${sc[2]}</div>`:''}${sc?`<p style="margin-top:10px">Llevas ${sc[0].toLocaleString('es')} puntos · puesto ${sc[1]}</p>`:''}
+  ${ok?'':`<div class="ans">La respuesta era: ${esc(q.o[q.c])}</div>`}</div></div>`)}}
+function seenAt(qi){const k='q'+qi;if(!P.seen[k])P.seen[k]=Date.now();return P.seen[k]}
+function tickP(){const h=P.solo?S:P.host;if(!h||h.ph!=='q')return;const left=Math.max(0,T-(Date.now()-seenAt(h.qi))/1000);
+ const tb=document.getElementById('tb');if(tb)tb.style.width=(left/T*100)+'%';
+ if(left<=0&&!P.a['q'+h.qi]){if(P.solo){S.ph='rev';rSolo()}else{const b=app.querySelectorAll('.pbtns button');b.forEach(x=>x.disabled=true)}}}
+function answer(i){const h=P.solo?S:P.host;if(!h||h.ph!=='q')return;const k='q'+h.qi;if(P.a[k])return;const ms=Date.now()-seenAt(h.qi);if(ms>T*1000+400)return;
+ P.a[k]=[i,ms];if(P.solo){S.ph='rev';rSolo()}else{try{hconn.send({t:'ans',qi:h.qi,c:i,ms})}catch(e){}rP()}}
+function onHost(h){if(P.solo)return;
+ if(h&&h.g!==P.g){P.g=h.g;P.a={};P.seen={}}
+ if(h&&h.ph==='q')seenAt(h.qi);P.host=h;rP()}
+
+/* ---------- SOLO ---------- */
+function startSolo(){P.solo=true;P.a={};P.seen={};S={ph:'q',qi:0};rSolo()}
+function rSolo(){const q=Q[S.qi],key='q'+S.qi,mine=P.a[key];
+ if(S.ph==='q'){shell(`<div class="pill" style="align-self:flex-start">Pregunta ${S.qi+1} de ${N}</div><div class="tbar"><i id="tb"></i></div><div class="pq">${esc(q.q)}</div>
+  <div class="pbtns">${q.o.map((o,i)=>`<button class="c${i}" data-i="${i}">${SH[i]}<span>${esc(o)}</span></button>`).join('')}</div>`);
+  app.querySelectorAll('.pbtns button').forEach(b=>b.onclick=()=>answer(+b.dataset.i));seenAt(S.qi);tickP()}
+ else if(S.ph==='rev'){const ok=mine&&mine[0]===q.c;let tot=0;for(let i=0;i<=S.qi;i++){const x=P.a['q'+i];if(x&&x[0]===Q[i].c)tot+=pts(x[1])}
+  shell(`<div class="big"><div><div class="badge ${ok?'ok':'bad'}">${ok?CHECK:mine?CROSS:CLOCK}</div><h2>${ok?'¡Correcto!':mine?'Esta vez no':'Se acabó el tiempo'}</h2>
+  ${ok?`<div class="score">+${pts(mine[1])}</div>`:`<div class="ans">La respuesta era: ${esc(q.o[q.c])}</div>`}<p style="margin:14px 0 22px">Llevas ${tot.toLocaleString('es')} puntos</p>
+  <button class="btn" id="nx">${S.qi+1<N?'Siguiente pregunta':'Ver mi resultado'}</button></div></div>`);
+  document.getElementById('nx').onclick=()=>{if(S.qi+1<N){S.qi++;S.ph='q'}else S.ph='end';rSolo()}}
+ else{let tot=0,ok=0;for(let i=0;i<N;i++){const x=P.a['q'+i];if(x&&x[0]===Q[i].c){tot+=pts(x[1]);ok++}}
+  shell(`<div class="big"><div><h2>¡Gracias por jugar, ${esc(P.nm)}!</h2><p>Acertaste ${ok} de ${N}</p><div class="score" style="margin:12px 0">${tot.toLocaleString('es')}</div><p style="margin-bottom:22px">puntos</p>
+  <button class="btn" id="again">Jugar otra vez</button></div></div>`);document.getElementById('again').onclick=startSolo}}
+
+/* ---------- boot ---------- */
+function asPlayer(){mode='player';lastKey='';P={pk:pkey(),nm:'',g:'',a:{},seen:{},host:null,solo:false,linked:false,waitSince:Date.now()};rP();if(typeof Peer!=='undefined')connectHost();else{P.waitSince=0}}
+setInterval(()=>{if(mode==='host'&&H&&H.ph==='q'){if(Date.now()>=H.dl)endQ();else upd()}
+ else if(mode==='player'&&P){if(P.solo)tickP();else if(P.nm&&!P.host)rP();else tickP()}},200);
+document.addEventListener('keydown',e=>{if(mode!=='host'||e.target.closest('input,button,textarea'))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();next()}});
+if(JOIN)asPlayer();
+else if(typeof Peer==='undefined'){app.innerHTML='<div class="splash">No se pudo cargar el juego. Revisa la conexión a internet y recarga.</div>'}
+else startHost();
+}
+</script>
+</body>
+</html>
