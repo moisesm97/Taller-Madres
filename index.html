@@ -114,7 +114,7 @@ input{width:100%;font:inherit;font-size:20px;padding:12px 14px;border:2px solid 
 <div id="app"><div class="splash">Preparando la trivia…</div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
 const Q=[
@@ -144,11 +144,18 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const pts=ms=>Math.round(1000*(1-Math.min(Math.max(ms,0),T*1000)/(T*1000)/2));
 const ss={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const params=new URLSearchParams(location.search);
-const JOIN=params.get('j');
-let HID='';
-const joinUrl=()=>location.origin+location.pathname+'?j='+encodeURIComponent(HID);
+const JOIN=(params.get('j')||'').replace(/[^a-z0-9]/gi,'').slice(0,16);
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081'];
+let HID='', BI=0, cli=null, up=false;
+const joinUrl=()=>location.origin+location.pathname+'?j='+HID+'&b='+BI;
 const isFile=location.protocol==='file:';
-let peer=null, mode='', H=null, P=null, S=null, online=new Set(), conns=new Map(), hconn=null;
+const topic=s=>'selatrivia/dm/'+HID+'/'+s;
+const send=(t,o,ret)=>{if(cli&&up){try{cli.publish(topic(t),JSON.stringify(o),{qos:1,retain:!!ret})}catch(e){}}};
+let mode='', H=null, P=null, S=null, seen={};
+function link(bi,onUp){const c=mqtt.connect(BROKERS[bi],{clientId:'tdm'+Math.random().toString(36).slice(2,12),clean:true,connectTimeout:8000,reconnectPeriod:3000,keepalive:20});
+ c.on('connect',()=>{up=true;onUp(c)});c.on('close',()=>{up=false;status()});c.on('offline',()=>{up=false;status()});c.on('error',()=>{});return c}
+function status(){const el=document.getElementById('net');if(el){el.textContent=up?'En línea':'Sin conexión';el.style.background=up?'var(--a3)':'var(--a0)'}
+ if(mode==='player'&&P&&P.linked!==up){P.linked=up;if(!P.host)rP(true)}}
 
 /* ---------- flowers (lobby picture) ---------- */
 const flower=(x,y,r,col,rot)=>{let p='';for(let i=0;i<10;i++)p+=`<ellipse cx="0" cy="${-r*.55}" rx="${r*.32}" ry="${r*.55}" fill="${col}" transform="rotate(${i*36+rot})"/>`;
@@ -167,11 +174,10 @@ function newGame(){const old=H?H.pl:{};H={g:Math.random().toString(36).slice(2,8
  for(const k in old)H.pl[k]={nm:old[k].nm,a:{}};pub();rH()}
 function total(pk){const a=H.pl[pk].a;let s=0;for(let i=0;i<=H.qi;i++){if(i===H.qi&&H.ph==='q')break;const x=a['q'+i];if(counts(i)&&x&&x[0]===Q[i].c)s+=pts(x[1])}return s}
 function ranking(){return Object.keys(H.pl).filter(k=>H.pl[k].nm).map(k=>[k,H.pl[k].nm,total(k)]).sort((a,b)=>b[2]-a[2])}
-function stateFor(pk,rk){const st={t:'st',g:H.g,ph:H.ph,qi:H.qi,n:N,c:H.ph==='rev'?Q[H.qi].c:null,my:null};
- if(H.ph==='rev'||H.ph==='end'){const i=rk.findIndex(x=>x[0]===pk);if(i>=0){const a=H.pl[pk].a['q'+H.qi];st.my=[rk[i][2],i+1,a&&counts(H.qi)&&a[0]===Q[H.qi].c?pts(a[1]):0,a?1:0]}}return st}
-function sendTo(pk,rk){const c=conns.get(pk);if(c&&c.open){try{c.send(stateFor(pk,rk||ranking()))}catch(e){}}}
-function pub(){const rk=ranking();for(const pk of conns.keys())sendTo(pk,rk)}
-function present(){return Object.keys(H.pl).filter(k=>online.has(k))}
+function pub(){if(!H)return;const st={t:'st',ts:Date.now(),g:H.g,ph:H.ph,qi:H.qi,n:N,c:H.ph==='rev'?Q[H.qi].c:null,sc:{}};
+ if(H.ph==='rev'||H.ph==='end'){ranking().forEach(([pk,,s],i)=>{const a=H.pl[pk].a['q'+H.qi];st.sc[pk]=[s,i+1,a&&counts(H.qi)&&a[0]===Q[H.qi].c?pts(a[1]):0,a?1:0]})}
+ send('st',st,true)}
+function present(){const now=Date.now();return Object.keys(H.pl).filter(k=>H.pl[k].nm&&now-(seen[k]||0)<12000)}
 function answered(){return present().filter(k=>H.pl[k].a['q'+H.qi]).length}
 function startQ(i){H.qi=i;H.ph='q';H.dl=Date.now()+T*1000;pub();rH()}
 function endQ(){if(H.ph!=='q')return;H.ph='rev';H.nx=Date.now()+(Q[H.qi].p?GAP+4:GAP)*1000;pub();rH()}
@@ -192,7 +198,7 @@ function podium(rows,title,saved,when){const st=[rows[1],rows[0],rows[2]],cl=['p
  document.getElementById('fs').onclick=()=>{try{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())?.catch?.(()=>{})}catch(e){}};
  upd()}
 function next(){if(H.ph==='lobby')startQ(0);else if(H.ph==='q')return;else if(H.ph==='rev'){if(H.qi+1<N)startQ(H.qi+1);else{H.ph='end';saveLast(finalRows());pub();rH()}}}
-function bar(){return `<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span><span class="tools"><span class="pill" id="pc">${present().length} conectadas</span><button class="ghost" id="fs">Pantalla completa</button></span></div>`}
+function bar(){return `<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span><span class="tools"><span class="pill" id="net">Conectando…</span><span class="pill" id="pc">${present().length} conectadas</span><button class="ghost" id="fs">Pantalla completa</button></span></div>`}
 function rows(rk,from){return rk.map((x,i)=>`<div class="row"><span>${i+from}</span><span class="nm">${esc(x[1])}</span><span class="s">${x[2].toLocaleString('es')}</span></div>`).join('')}
 function rH(){
  if(H.ph==='lobby'&&H.view==='last'){const d=loadLast();if(d){podium(d.rows,'Ganadoras de la última partida',true,d.at);return}H.view=''}
@@ -217,10 +223,11 @@ function rH(){
   <div class="foot" style="align-items:center"><span class="pill" id="nxt"></span><button class="ghost" id="pause">Pausar</button><button class="btn" id="go">${Q[H.qi].p?'Empezar el juego':H.qi+1<N?'Siguiente pregunta':'Ver podio'}</button></div></div></div>`;
   document.getElementById('pause').onclick=e=>{if(H.nx){H.nx=0;e.target.textContent='Continuar'}else{H.nx=Date.now()+5000;e.target.textContent='Pausar'}upd()};
  }else{podium(finalRows(),'¡Felicidades a nuestras ganadoras!',false);return}
- document.getElementById('go').onclick=next;
+ {const g=document.getElementById('go');if(g)g.onclick=next}
  document.getElementById('fs').onclick=()=>{try{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())?.catch?.(()=>{})}catch(e){}};
  upd()}
 function upd(){
+ status();
  if(H.ph==='rev'){const el=document.getElementById('nxt');if(el){const what=Q[H.qi].p?'El juego empieza':H.qi+1<N?'Siguiente pregunta':'Podio';el.textContent=H.nx?what+' en '+Math.max(0,Math.ceil((H.nx-Date.now())/1000))+' s':'En pausa'}}
  const pc=document.getElementById('pc');if(pc)pc.textContent=present().length+' conectadas';
  if(H.ph==='lobby'&&document.getElementById('cnt')){const ks=present();document.getElementById('cnt').textContent=ks.length;const ch=document.getElementById('chips');
@@ -231,39 +238,36 @@ function upd(){
  if(H.ph==='q'){const left=Math.max(0,(H.dl-Date.now())/1000);const tl=document.getElementById('tl');if(tl)tl.textContent=Math.ceil(left);
   const rg=document.getElementById('rg');if(rg)rg.style.strokeDashoffset=276.5*(1-left/T);
   const na=document.getElementById('na');if(na){const a=answered();na.textContent=a+(a===1?' respuesta':' respuestas')}}}
-function hostConn(conn){let pk=null;
- conn.on('data',d=>{if(!d||typeof d!=='object')return;
-  if(d.t==='join'&&typeof d.pk==='string'){pk=d.pk.slice(0,12);const old=conns.get(pk);if(old&&old!==conn){try{old.close()}catch(e){}}conns.set(pk,conn);online.add(pk);
-   const nm=String(d.nm||'Participante').replace(/\s+/g,' ').trim().slice(0,18)||'Participante';
-   if(!H.pl[pk])H.pl[pk]={nm,a:{}};else H.pl[pk].nm=nm;sendTo(pk);upd();return}
-  if(d.t==='ans'&&pk&&H.pl[pk]&&H.ph==='q'&&d.qi===H.qi){const key='q'+H.qi,pl=H.pl[pk];if(pl.a[key]||Date.now()>H.dl+1500)return;
-   const c=d.c|0;if(c<0||c>3)return;pl.a[key]=[c,Math.max(0,Math.min(+d.ms||T*1000,T*1000))];
-   upd()}});
- const gone=()=>{if(pk&&conns.get(pk)===conn){conns.delete(pk);online.delete(pk);upd()}};
- conn.on('close',gone);conn.on('error',gone)}
-function startHost(){mode='host';newGame();
- let id=ss.get('tdm_host');if(!id){id='tdm-'+Math.random().toString(36).slice(2,10);ss.set('tdm_host',id)}
- const open=pid=>{HID=pid;peer=new Peer(pid);
-  peer.on('open',()=>{qrNode=null;if(H.ph==='lobby')rH()});
-  peer.on('connection',hostConn);
-  peer.on('disconnected',()=>{setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){const n='tdm-'+Math.random().toString(36).slice(2,10);ss.set('tdm_host',n);try{peer.destroy()}catch(x){}open(n)}
-   else{const w=document.getElementById('warn');if(w)w.textContent='Problema de conexión ('+e.type+'). Revisa el internet y recarga la página.'}})};
- open(id)}
+function take(pl,qi,x){const key='q'+qi;if(H.ph!=='q'||qi!==H.qi||pl.a[key]||Date.now()>H.dl+1500||!Array.isArray(x))return false;
+ const c=x[0]|0;if(c<0||c>3)return false;pl.a[key]=[c,Math.max(0,Math.min(+x[1]||T*1000,T*1000))];return true}
+function hostMsg(d){if(!d||typeof d!=='object'||typeof d.pk!=='string')return;const pk=d.pk.replace(/[^a-z0-9]/gi,'').slice(0,12);if(!pk)return;
+ const isNew=!(pk in seen)||Date.now()-seen[pk]>12000;seen[pk]=Date.now();
+ const nm=String(d.nm||'').replace(/\s+/g,' ').trim().slice(0,18);
+ if(!H.pl[pk]){if(!nm)return;H.pl[pk]={nm,a:{}}}else if(nm)H.pl[pk].nm=nm;
+ const pl=H.pl[pk];
+ if(d.t==='ans')take(pl,d.qi,[d.c,d.ms]);
+ if(d.t==='hi'&&d.a&&d.g===H.g)take(pl,H.qi,d.a['q'+H.qi]);
+ if(isNew)pub();upd()}
+function startHost(){mode='host';
+ HID=ss.get('tdm_room')||Math.random().toString(36).slice(2,10);ss.set('tdm_room',HID);
+ newGame();
+ let ever=false;
+ const tryB=bi=>{BI=bi;qrNode=null;if(H.ph==='lobby'&&!H.view)rH();
+  cli=link(bi,c=>{ever=true;c.subscribe(topic('in'),{qos:1});pub();status();if(H.ph==='lobby'&&!H.view)rH()});
+  cli.on('message',(t,m)=>{try{hostMsg(JSON.parse(m.toString()))}catch(e){}});
+  setTimeout(()=>{if(!ever){try{cli.end(true)}catch(e){}tryB((bi+1)%BROKERS.length)}},9000)};
+ tryB(0);
+ setInterval(()=>{if(up)pub()},5000)}
 /* ---------- PLAYER ---------- */
 function pkey(){let k=ss.get('tdm_pk');if(!k){k=Math.random().toString(36).slice(2,10);ss.set('tdm_pk',k)}return k}
-function pJoin(){if(hconn&&hconn.open&&P.nm&&!P.solo){try{hconn.send({t:'join',pk:P.pk,nm:P.nm})}catch(e){}}}
-function connectHost(){if(P.solo)return;
- let rt=0;const later=ms=>{clearTimeout(rt);rt=setTimeout(go,ms)};
- const go=()=>{if(P.solo)return;if(hconn){try{hconn.close()}catch(e){}}try{hconn=peer.connect(JOIN,{reliable:true})}catch(e){later(3000);return}
-  hconn.on('open',()=>{P.linked=true;pJoin();rP(true)});
-  hconn.on('data',d=>{if(d&&d.t==='st')onHost(d)});
-  const lost=()=>{if(P.solo)return;P.linked=false;P.host=null;rP(true);later(2500)};
-  const me=hconn;hconn.on('close',()=>{if(hconn===me)lost()});hconn.on('error',()=>{})};
- peer=new Peer();peer.on('open',go);peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
- peer.on('error',e=>{if(e.type==='peer-unavailable'){P.linked=false;P.host=null;rP(true);later(3000)}})}
-function shell(inner){app.innerHTML=`<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span>${P.nm?`<span class="pill" id="me"></span>`:''}</div><div class="main"><div class="ph">${inner}</div></div>`;
- const me=document.getElementById('me');if(me)me.textContent=P.nm}
+function pJoin(){if(P.nm&&!P.solo)send('in',{t:'hi',pk:P.pk,nm:P.nm,g:P.g,a:P.a})}
+function connectHost(){HID=JOIN;BI=Math.min(Math.max(parseInt(params.get('b'))||0,0),BROKERS.length-1);
+ cli=link(BI,c=>{c.subscribe(topic('st'),{qos:1});status();pJoin()});
+ cli.on('message',(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}
+  if(!d||d.t!=='st'||Math.abs(Date.now()-(+d.ts||0))>90000)return;P.lastSt=Date.now();d.my=(d.sc||{})[P.pk]||null;onHost(d)});
+ setInterval(()=>{if(P.solo)return;pJoin();if(P.host&&Date.now()-(P.lastSt||0)>16000){P.host=null;rP(true)}},4000)}
+function shell(inner){app.innerHTML=`<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span><span class="pill" id="net">Conectando…</span>${P.nm?`<span class="pill" id="me"></span>`:''}</div><div class="main"><div class="ph">${inner}</div></div>`;
+ const me=document.getElementById('me');if(me)me.textContent=P.nm;status()}
 function joinView(){
  shell(`<div class="card"><h2>¡Hola, mamá!</h2><p>Pon tu nombre para entrar a la trivia de Galaxy AI. Primero hay una pregunta de práctica y luego ${NR} preguntas. Tienes ${T} segundos para cada una.</p>
  <form id="jf"><label for="nm">Tu nombre</label><input id="nm" maxlength="18" autocomplete="given-name" placeholder="Ej. Mariela" required><button class="btn" type="submit">Entrar</button></form></div>
@@ -277,7 +281,7 @@ function rP(force){
  if(P.solo){rSolo();return}
  const h=P.host;
  if(!h){const waited=Date.now()-(P.waitSince||0)>10000,k='wait'+waited+P.linked;if(k===lastKey&&!force)return;lastKey=k;
-  shell(`<div class="big"><div><div class="badge">${CLOCK}</div><h2>${P.linked?'Conectando…':'Buscando la pantalla del juego…'}</h2><p>Deja esta página abierta: entrarás en cuanto la pantalla del juego esté lista.</p>
+  shell(`<div class="big"><div><div class="badge">${CLOCK}</div><h2>${P.linked?'Conectada. Esperando la pantalla del juego…':'Conectando al juego…'}</h2><p>${P.linked?'Si la pantalla del juego está abierta, entrarás en unos segundos. Deja esta página abierta.':'Revisa que tengas internet. Deja esta página abierta: seguimos intentando.'}</p>
   ${waited?'<p style="margin-top:22px"><button class="btn" id="solo">Jugar sola en mi celular</button></p>':''}</div></div>`);
   const b=document.getElementById('solo');if(b)b.onclick=startSolo;return}
  const key='q'+h.qi,mine=P.a[key],k=[h.g,h.ph,h.qi,!!mine].join('|');
@@ -300,9 +304,9 @@ function tickP(){const h=P.solo?S:P.host;if(!h||h.ph!=='q')return;const left=Mat
  const tb=document.getElementById('tb');if(tb)tb.style.width=(left/T*100)+'%';
  if(left<=0&&!P.a['q'+h.qi]){if(P.solo){S.ph='rev';rSolo()}else{const b=app.querySelectorAll('.pbtns button');b.forEach(x=>x.disabled=true)}}}
 function answer(i){const h=P.solo?S:P.host;if(!h||h.ph!=='q')return;const k='q'+h.qi;if(P.a[k])return;const ms=Date.now()-seenAt(h.qi);if(ms>T*1000+400)return;
- P.a[k]=[i,ms];if(P.solo){S.ph='rev';rSolo()}else{try{hconn.send({t:'ans',qi:h.qi,c:i,ms})}catch(e){}rP()}}
+ P.a[k]=[i,ms];if(P.solo){S.ph='rev';rSolo()}else{send('in',{t:'ans',pk:P.pk,nm:P.nm,qi:h.qi,c:i,ms});rP()}}
 function onHost(h){if(P.solo)return;
- if(h&&h.g!==P.g){P.g=h.g;P.a={};P.seen={}}
+ if(h&&h.g!==P.g){P.g=h.g;P.a={};P.seen={};pJoin()}
  if(h&&h.ph==='q')seenAt(h.qi);P.host=h;rP()}
 
 /* ---------- SOLO ---------- */
@@ -321,13 +325,14 @@ function rSolo(){const q=Q[S.qi],key='q'+S.qi,mine=P.a[key];
   <button class="btn" id="again">Jugar otra vez</button></div></div>`);document.getElementById('again').onclick=startSolo}}
 
 /* ---------- boot ---------- */
-function asPlayer(){mode='player';lastKey='';P={pk:pkey(),nm:'',g:'',a:{},seen:{},host:null,solo:false,linked:false,waitSince:Date.now()};rP();if(typeof Peer!=='undefined')connectHost();else{P.waitSince=0}}
-setInterval(()=>{if(mode==='host'&&H&&H.ph==='rev'&&!H.view){if(H.nx&&Date.now()>=H.nx)next();else upd()}
+function asPlayer(){mode='player';lastKey='';P={pk:pkey(),nm:'',g:'',a:{},seen:{},host:null,solo:false,linked:false,waitSince:Date.now()};rP();if(typeof mqtt!=='undefined'&&JOIN)connectHost();else{P.waitSince=0}}
+setInterval(()=>{if(mode==='host'&&H&&H.ph==='lobby'&&!H.view)upd();
+ else if(mode==='host'&&H&&H.ph==='rev'&&!H.view){if(H.nx&&Date.now()>=H.nx)next();else upd()}
  else if(mode==='host'&&H&&H.ph==='q'){if(Date.now()>=H.dl)endQ();else upd()}
  else if(mode==='player'&&P){if(P.solo)tickP();else if(P.nm&&!P.host)rP();else tickP()}},200);
 document.addEventListener('keydown',e=>{if(mode!=='host'||e.target.closest('input,button,textarea'))return;if((e.key==='Enter'||e.key===' ')&&H&&H.ph!=='end'&&!H.view){e.preventDefault();next()}});
 if(JOIN)asPlayer();
-else if(typeof Peer==='undefined'){app.innerHTML='<div class="splash">No se pudo cargar el juego. Revisa la conexión a internet y recarga.</div>'}
+else if(typeof mqtt==='undefined'){app.innerHTML='<div class="splash">No se pudo cargar el juego. Revisa la conexión a internet y recarga.</div>'}
 else startHost();
 }
 </script>
