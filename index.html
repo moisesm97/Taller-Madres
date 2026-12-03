@@ -118,6 +118,7 @@ input{width:100%;font:inherit;font-size:20px;padding:12px 14px;border:2px solid 
 <script>
 {
 const Q=[
+ {p:1,q:'Pregunta de práctica: ¿Cómo se llama la inteligencia artificial de los teléfonos Samsung Galaxy?',o:['Galaxy Max','Galaxy AI','Smart Photo','Foto Plus'],c:1},
  {q:'Quieres tomarle una foto a tu hijo jugando y que el fondo salga borroso para que él sea el protagonista. ¿Qué debes ajustar?',o:['El enfoque','Manos libres','Videos más estables','Estudio Creativo'],c:0},
  {q:'Tomaste una selfie rápida en la mañana y quieres darle un toque más cálido y luminoso antes de subirla al grupo familiar. ¿Qué usas?',o:['Edición Generativa','Personaliza tu foto con filtro','My FanCam','Videos más estables'],c:1},
  {q:'Tu hijo hizo un dibujo en papel y quieres convertirlo en una ilustración mágica o sticker para compartirlo. ¿Qué herramienta de Galaxy AI usas?',o:['Estudio Creativo','Enfoque','My FanCam','Manos libres'],c:0},
@@ -127,7 +128,9 @@ const Q=[
  {q:'Estás en la presentación escolar o partido de tu hijo entre mucha gente y quieres grabar un video enfocado solo en él. ¿Qué función es ideal?',o:['Estudio Creativo','My FanCam','Edición de fotos','Enfoque'],c:1},
  {q:'Vas caminando rápido detrás de tu hijo mientras da sus primeros pasos o anda en bicicleta y quieres que el video no salga movido. ¿Qué necesitas?',o:['Personaliza tu foto con filtro','Manos libres','Videos más estables con bloqueo del horizonte','Estudio Creativo'],c:2}
 ];
-const T=15, N=Q.length;
+const T=25, N=Q.length, NP=Q.filter(x=>x.p).length, NR=N-NP, GAP=10;
+const lab=i=>Q[i]&&Q[i].p?'Pregunta de práctica':`Pregunta ${i-NP+1} de ${NR}`;
+const counts=i=>Q[i]&&!Q[i].p;
 const SH=[
  '<svg viewBox="0 0 40 40"><path d="M20 5 36 34H4z" fill="#fff"/></svg>',
  '<svg viewBox="0 0 40 40"><path d="M20 3 37 20 20 37 3 20z" fill="#fff"/></svg>',
@@ -162,50 +165,65 @@ function qr(){if(qrNode)return qrNode;qrNode=document.createElement('div');qrNod
  else qrNode.textContent='Código QR no disponible';return qrNode}
 function newGame(){const old=H?H.pl:{};H={g:Math.random().toString(36).slice(2,8),ph:'lobby',qi:-1,dl:0,pl:{}};
  for(const k in old)H.pl[k]={nm:old[k].nm,a:{}};pub();rH()}
-function total(pk){const a=H.pl[pk].a;let s=0;for(let i=0;i<=H.qi;i++){if(i===H.qi&&H.ph==='q')break;const x=a['q'+i];if(x&&x[0]===Q[i].c)s+=pts(x[1])}return s}
+function total(pk){const a=H.pl[pk].a;let s=0;for(let i=0;i<=H.qi;i++){if(i===H.qi&&H.ph==='q')break;const x=a['q'+i];if(counts(i)&&x&&x[0]===Q[i].c)s+=pts(x[1])}return s}
 function ranking(){return Object.keys(H.pl).filter(k=>H.pl[k].nm).map(k=>[k,H.pl[k].nm,total(k)]).sort((a,b)=>b[2]-a[2])}
 function stateFor(pk,rk){const st={t:'st',g:H.g,ph:H.ph,qi:H.qi,n:N,c:H.ph==='rev'?Q[H.qi].c:null,my:null};
- if(H.ph==='rev'||H.ph==='end'){const i=rk.findIndex(x=>x[0]===pk);if(i>=0){const a=H.pl[pk].a['q'+H.qi];st.my=[rk[i][2],i+1,a&&a[0]===Q[H.qi].c?pts(a[1]):0,a?1:0]}}return st}
+ if(H.ph==='rev'||H.ph==='end'){const i=rk.findIndex(x=>x[0]===pk);if(i>=0){const a=H.pl[pk].a['q'+H.qi];st.my=[rk[i][2],i+1,a&&counts(H.qi)&&a[0]===Q[H.qi].c?pts(a[1]):0,a?1:0]}}return st}
 function sendTo(pk,rk){const c=conns.get(pk);if(c&&c.open){try{c.send(stateFor(pk,rk||ranking()))}catch(e){}}}
 function pub(){const rk=ranking();for(const pk of conns.keys())sendTo(pk,rk)}
 function present(){return Object.keys(H.pl).filter(k=>online.has(k))}
 function answered(){return present().filter(k=>H.pl[k].a['q'+H.qi]).length}
 function startQ(i){H.qi=i;H.ph='q';H.dl=Date.now()+T*1000;pub();rH()}
-function endQ(){if(H.ph!=='q')return;H.ph='rev';pub();rH()}
-function next(){if(H.ph==='lobby')startQ(0);else if(H.ph==='q')endQ();else if(H.ph==='rev'){if(H.qi+1<N)startQ(H.qi+1);else{H.ph='end';pub();rH()}}else newGame()}
+function endQ(){if(H.ph!=='q')return;H.ph='rev';H.nx=Date.now()+(Q[H.qi].p?GAP+4:GAP)*1000;pub();rH()}
+function finalRows(){return ranking().map(([pk,nm,s])=>{let ok=0;for(let i=0;i<N;i++){const x=H.pl[pk].a['q'+i];if(counts(i)&&x&&x[0]===Q[i].c)ok++}return [nm,s,ok]})}
+function saveLast(rows){try{localStorage.setItem('tdm_last',JSON.stringify({at:new Date().toLocaleString('es',{dateStyle:'long',timeStyle:'short'}),rows}))}catch(e){}}
+function loadLast(){try{const d=JSON.parse(localStorage.getItem('tdm_last')||'null');return d&&Array.isArray(d.rows)?d:null}catch(e){return null}}
+function csv(rows){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return ['Puesto,Nombre,Aciertos,Puntos'].concat(rows.map((r,i)=>[i+1,q(r[0]),r[2]+' de '+NR,r[1]].join(','))).join('\r\n')}
+function podium(rows,title,saved,when){const st=[rows[1],rows[0],rows[2]],cl=['p2','p1','p3'],nn=[2,1,3];
+ app.innerHTML=bar()+`<div class="main"><div class="pod"><h1>${esc(title)}</h1>${when?`<p class="note" style="font-size:17px">Partida del ${esc(when)}</p>`:''}
+ <div class="steps">${st.map((x,i)=>`<div class="step ${cl[i]}"><div class="who">${x?esc(x[0]):'—'}</div><div class="pts">${x?x[1].toLocaleString('es')+' pts':''}</div><div class="blk">${nn[i]}</div></div>`).join('')}</div>
+ ${rows.length?`<div class="board rest"><h3>Clasificación completa</h3><div class="row" style="background:none;color:var(--blush);font-size:15px"><span>#</span><span>Nombre</span><span>Aciertos · puntos</span></div><div style="max-height:34vh;overflow:auto">${rows.map((r,i)=>`<div class="row"><span>${i+1}</span><span class="nm">${esc(r[0])}</span><span class="s">${r[2]}/${NR} · ${r[1].toLocaleString('es')}</span></div>`).join('')}</div></div>`:'<p class="empty">No hubo participantes en esta partida.</p>'}
+ <div class="foot" style="justify-content:center"><button class="ghost" id="dl">Descargar resultados</button><button class="ghost" id="cpr">Copiar resultados</button>${saved?'<button class="btn" id="back">Volver</button>':'<button class="btn" id="go">Nueva partida</button>'}</div></div></div>`;
+ const txt=csv(rows);
+ document.getElementById('dl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+txt],{type:'text/csv'}));a.download='ganadores-dia-de-las-madres.csv';document.body.appendChild(a);a.click();a.remove()}catch(e){}};
+ document.getElementById('cpr').onclick=e=>{navigator.clipboard?.writeText(rows.map((r,i)=>`${i+1}. ${r[0]}: ${r[1]} pts (${r[2]}/${NR})`).join('\n')).then(()=>e.target.textContent='Copiado',()=>{})};
+ const back=document.getElementById('back');if(back)back.onclick=()=>{H.view='';rH()};
+ const go=document.getElementById('go');if(go){let armed=false;go.onclick=()=>{if(!armed){armed=true;go.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{armed=false;go.textContent='Nueva partida'},4000);return}newGame()}}
+ document.getElementById('fs').onclick=()=>{try{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())?.catch?.(()=>{})}catch(e){}};
+ upd()}
+function next(){if(H.ph==='lobby')startQ(0);else if(H.ph==='q')return;else if(H.ph==='rev'){if(H.qi+1<N)startQ(H.qi+1);else{H.ph='end';saveLast(finalRows());pub();rH()}}}
 function bar(){return `<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span><span class="tools"><span class="pill" id="pc">${present().length} conectadas</span><button class="ghost" id="fs">Pantalla completa</button></span></div>`}
 function rows(rk,from){return rk.map((x,i)=>`<div class="row"><span>${i+from}</span><span class="nm">${esc(x[1])}</span><span class="s">${x[2].toLocaleString('es')}</span></div>`).join('')}
 function rH(){
+ if(H.ph==='lobby'&&H.view==='last'){const d=loadLast();if(d){podium(d.rows,'Ganadoras de la última partida',true,d.at);return}H.view=''}
  if(H.ph==='lobby'){
   app.innerHTML=bar()+`<div class="main"><div class="lobby"><div class="qrcard"><div id="qrslot"></div><p class="cap">Escanea para jugar</p><p class="url">${HID?esc(joinUrl()):"Conectando…"}</p><p class="url" id="warn" style="color:#c2185b;font-weight:800;margin-top:8px">${isFile?"Este archivo está abierto desde tu computadora: los celulares no podrán entrar. Súbelo a un hosting y abre esa dirección.":""}</p></div>
-  <div><h1>¿Cuánto sabes de Galaxy AI?</h1><p class="sub">Trivia del Día de las Madres · ${N} preguntas · ${T} segundos cada una</p>
+  <div><h1>¿Cuánto sabes de Galaxy AI?</h1><p class="sub">Trivia del Día de las Madres · 1 de práctica + ${NR} preguntas · ${T} segundos cada una</p>
   <div class="count"><b id="cnt">0</b>participantes</div><div class="chips" id="chips"></div>
-  <div class="foot" style="justify-content:flex-start"><button class="btn" id="go">Comenzar</button><button class="ghost" id="cp">Copiar enlace</button></div></div>${FLOWERS}</div></div>`;
+  <div class="foot" style="justify-content:flex-start"><button class="btn" id="go">Comenzar</button><button class="ghost" id="cp">Copiar enlace</button>${loadLast()?'<button class="ghost" id="last">Ver ganadores anteriores</button>':''}</div></div>${FLOWERS}</div></div>`;
   document.getElementById('qrslot').replaceWith(qr());
+  {const l=document.getElementById('last');if(l)l.onclick=()=>{H.view='last';rH()}}
   document.getElementById('cp').onclick=e=>{navigator.clipboard?.writeText(joinUrl()).then(()=>e.target.textContent='Enlace copiado',()=>{})};
  }else if(H.ph==='q'){const q=Q[H.qi];
-  app.innerHTML=bar()+`<div class="main"><div class="hq"><div class="meta"><span class="pill">Pregunta ${H.qi+1} de ${N}</span>
+  app.innerHTML=bar()+`<div class="main"><div class="hq"><div class="meta"><span class="pill">${lab(H.qi)}</span>
   <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,.18)" stroke-width="10" fill="none"/><circle id="rg" cx="50" cy="50" r="44" stroke="#ffc53d" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="276.5"/></svg><b id="tl">${T}</b></div>
   <span class="pill" id="na">0 respuestas</span></div><h2 class="qt">${esc(q.q)}</h2>
-  <div class="opts">${q.o.map((o,i)=>`<div class="opt c${i}">${SH[i]}<span>${esc(o)}</span></div>`).join('')}</div>
-  <div class="foot"><button class="ghost" id="go">Terminar tiempo</button></div></div></div>`;
+  <div class="opts">${q.o.map((o,i)=>`<div class="opt c${i}">${SH[i]}<span>${esc(o)}</span></div>`).join('')}</div></div></div>`;
  }else if(H.ph==='rev'){const q=Q[H.qi],cnt=[0,0,0,0];for(const k in H.pl){const a=H.pl[k].a['q'+H.qi];if(a)cnt[a[0]]++}
   const rk=ranking();
-  app.innerHTML=bar()+`<div class="main"><div class="hq"><div class="meta"><span class="pill">Pregunta ${H.qi+1} de ${N}</span><span class="pill">${cnt.reduce((a,b)=>a+b,0)} respuestas</span></div>
+  app.innerHTML=bar()+`<div class="main"><div class="hq"><div class="meta"><span class="pill">${lab(H.qi)}</span><span class="pill">${cnt.reduce((a,b)=>a+b,0)} respuestas</span></div>
   <div class="rev"><div><h2 class="qt" style="font-size:clamp(20px,2.4vw,30px);margin-bottom:18px">${esc(q.q)}</h2><div class="opts">${q.o.map((o,i)=>`<div class="opt c${i} ${i===q.c?'win':'dim'}">${i===q.c?CHECK:SH[i]}<span>${esc(o)}</span><span class="n">${cnt[i]}</span></div>`).join('')}</div></div>
-  <div class="board"><h3>${H.qi+1<N?'Así van':'Resultado final'}</h3>${rk.length?rows(rk.slice(0,5),1):'<p class="empty">Aún no hay participantes.</p>'}</div></div>
-  <div class="foot"><button class="btn" id="go">${H.qi+1<N?'Siguiente pregunta':'Ver podio'}</button></div></div></div>`;
- }else{const rk=ranking(),st=[rk[1],rk[0],rk[2]],cl=['p2','p1','p3'],nn=[2,1,3];
-  app.innerHTML=bar()+`<div class="main"><div class="pod"><h1>¡Felicidades a nuestras ganadoras!</h1>
-  <div class="steps">${st.map((x,i)=>`<div class="step ${cl[i]}"><div class="who">${x?esc(x[1]):'—'}</div><div class="pts">${x?x[2].toLocaleString('es')+' pts':''}</div><div class="blk">${nn[i]}</div></div>`).join('')}</div>
-  ${rk.length>3?`<div class="board rest">${rows(rk.slice(3,10),4)}</div>`:''}
-  <div class="foot"><button class="btn" id="go">Jugar de nuevo</button></div></div></div>`}
+  ${Q[H.qi].p?`<div class="board"><h3>¡Así se juega!</h3><p style="font-size:20px;margin:0 0 12px">Esta pregunta era de práctica y no suma puntos.</p><p style="font-size:20px;margin:0">En las siguientes ${NR} preguntas, las respuestas correctas suman más puntos mientras más rápido respondas.</p></div>`:`<div class="board"><h3>${H.qi+1<N?'Así van':'Resultado final'}</h3>${rk.length?rows(rk.slice(0,5),1):'<p class="empty">Aún no hay participantes.</p>'}</div>`}</div>
+  <div class="foot" style="align-items:center"><span class="pill" id="nxt"></span><button class="ghost" id="pause">Pausar</button><button class="btn" id="go">${Q[H.qi].p?'Empezar el juego':H.qi+1<N?'Siguiente pregunta':'Ver podio'}</button></div></div></div>`;
+  document.getElementById('pause').onclick=e=>{if(H.nx){H.nx=0;e.target.textContent='Continuar'}else{H.nx=Date.now()+5000;e.target.textContent='Pausar'}upd()};
+ }else{podium(finalRows(),'¡Felicidades a nuestras ganadoras!',false);return}
  document.getElementById('go').onclick=next;
  document.getElementById('fs').onclick=()=>{try{const d=document;(d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen())?.catch?.(()=>{})}catch(e){}};
  upd()}
 function upd(){
+ if(H.ph==='rev'){const el=document.getElementById('nxt');if(el){const what=Q[H.qi].p?'El juego empieza':H.qi+1<N?'Siguiente pregunta':'Podio';el.textContent=H.nx?what+' en '+Math.max(0,Math.ceil((H.nx-Date.now())/1000))+' s':'En pausa'}}
  const pc=document.getElementById('pc');if(pc)pc.textContent=present().length+' conectadas';
- if(H.ph==='lobby'){const ks=present();document.getElementById('cnt').textContent=ks.length;const ch=document.getElementById('chips');
+ if(H.ph==='lobby'&&document.getElementById('cnt')){const ks=present();document.getElementById('cnt').textContent=ks.length;const ch=document.getElementById('chips');
   const have=new Set([...ch.children].map(c=>c.dataset.k));
   if(!ks.length)ch.innerHTML='<span class="empty">Esperando a las primeras participantes…</span>';else{ch.querySelector('.empty')?.remove();
    [...ch.children].forEach(c=>{if(!ks.includes(c.dataset.k))c.remove()});
@@ -220,7 +238,7 @@ function hostConn(conn){let pk=null;
    if(!H.pl[pk])H.pl[pk]={nm,a:{}};else H.pl[pk].nm=nm;sendTo(pk);upd();return}
   if(d.t==='ans'&&pk&&H.pl[pk]&&H.ph==='q'&&d.qi===H.qi){const key='q'+H.qi,pl=H.pl[pk];if(pl.a[key]||Date.now()>H.dl+1500)return;
    const c=d.c|0;if(c<0||c>3)return;pl.a[key]=[c,Math.max(0,Math.min(+d.ms||T*1000,T*1000))];
-   if(answered()===present().length)endQ();else upd()}});
+   upd()}});
  const gone=()=>{if(pk&&conns.get(pk)===conn){conns.delete(pk);online.delete(pk);upd()}};
  conn.on('close',gone);conn.on('error',gone)}
 function startHost(){mode='host';newGame();
@@ -247,7 +265,7 @@ function connectHost(){if(P.solo)return;
 function shell(inner){app.innerHTML=`<div class="bar"><span class="brand">Galaxy AI · Día de las Madres</span>${P.nm?`<span class="pill" id="me"></span>`:''}</div><div class="main"><div class="ph">${inner}</div></div>`;
  const me=document.getElementById('me');if(me)me.textContent=P.nm}
 function joinView(){
- shell(`<div class="card"><h2>¡Hola, mamá!</h2><p>Pon tu nombre para entrar a la trivia de Galaxy AI. Son ${N} preguntas y tienes ${T} segundos para cada una.</p>
+ shell(`<div class="card"><h2>¡Hola, mamá!</h2><p>Pon tu nombre para entrar a la trivia de Galaxy AI. Primero hay una pregunta de práctica y luego ${NR} preguntas. Tienes ${T} segundos para cada una.</p>
  <form id="jf"><label for="nm">Tu nombre</label><input id="nm" maxlength="18" autocomplete="given-name" placeholder="Ej. Mariela" required><button class="btn" type="submit">Entrar</button></form></div>
  <p class="note">Responde rápido: las respuestas correctas más veloces suman más puntos.</p>`);
  const inp=document.getElementById('nm');inp.value=ss.get('tdm_nm')||'';
@@ -267,7 +285,7 @@ function rP(force){
  if(h.ph==='lobby'){shell(`<div class="big"><div><div class="badge ok">${CHECK}</div><h2>¡Ya estás dentro!</h2><p>Busca tu nombre en la pantalla. La trivia empieza en un momento.</p></div></div>`)}
  else if(h.ph==='q'){const q=Q[h.qi];
   if(mine)shell(`<div class="big"><div><div class="badge c${mine[0]}">${SH[mine[0]]}</div><h2>¡Respuesta enviada!</h2><p>Elegiste “${esc(q.o[mine[0]])}”. Espera a que se acabe el tiempo.</p></div></div>`);
-  else{shell(`<div class="pill" style="align-self:flex-start">Pregunta ${h.qi+1} de ${h.n||N}</div><div class="tbar"><i id="tb"></i></div><div class="pq">${esc(q.q)}</div>
+  else{shell(`<div class="pill" style="align-self:flex-start">${lab(h.qi)}</div><div class="tbar"><i id="tb"></i></div><div class="pq">${esc(q.q)}</div>
    <div class="pbtns">${q.o.map((o,i)=>`<button class="c${i}" data-i="${i}">${SH[i]}<span>${esc(o)}</span></button>`).join('')}</div>`);
    app.querySelectorAll('.pbtns button').forEach(b=>b.onclick=()=>answer(+b.dataset.i))}
   tickP()}
@@ -275,7 +293,7 @@ function rP(force){
   if(h.ph==='end'){shell(`<div class="big"><div><h2>¡Gracias por jugar, ${esc(P.nm)}!</h2>${sc?`<p>Terminaste en el puesto</p><div class="score" style="margin:10px 0">${sc[1]}°</div><p>${sc[0].toLocaleString('es')} puntos</p>`:'<p>Mira el podio en la pantalla.</p>'}</div></div>`);return}
   const ok=mine&&mine[0]===q.c;
   shell(`<div class="big"><div><div class="badge ${ok?'ok':'bad'}">${ok?CHECK:mine?CROSS:CLOCK}</div><h2>${ok?'¡Correcto!':mine?'Esta vez no':'Se acabó el tiempo'}</h2>
-  ${ok&&sc?`<div class="score">+${sc[2]}</div>`:''}${sc?`<p style="margin-top:10px">Llevas ${sc[0].toLocaleString('es')} puntos · puesto ${sc[1]}</p>`:''}
+  ${q.p?'<p style="margin-top:10px">Era de práctica y no suma puntos. ¡Prepárate, ya viene la primera pregunta!</p>':`${ok&&sc?`<div class="score">+${sc[2]}</div>`:''}${sc?`<p style="margin-top:10px">Llevas ${sc[0].toLocaleString('es')} puntos · puesto ${sc[1]}</p>`:''}`}
   ${ok?'':`<div class="ans">La respuesta era: ${esc(q.o[q.c])}</div>`}</div></div>`)}}
 function seenAt(qi){const k='q'+qi;if(!P.seen[k])P.seen[k]=Date.now();return P.seen[k]}
 function tickP(){const h=P.solo?S:P.host;if(!h||h.ph!=='q')return;const left=Math.max(0,T-(Date.now()-seenAt(h.qi))/1000);
@@ -290,23 +308,24 @@ function onHost(h){if(P.solo)return;
 /* ---------- SOLO ---------- */
 function startSolo(){P.solo=true;P.a={};P.seen={};S={ph:'q',qi:0};rSolo()}
 function rSolo(){const q=Q[S.qi],key='q'+S.qi,mine=P.a[key];
- if(S.ph==='q'){shell(`<div class="pill" style="align-self:flex-start">Pregunta ${S.qi+1} de ${N}</div><div class="tbar"><i id="tb"></i></div><div class="pq">${esc(q.q)}</div>
+ if(S.ph==='q'){shell(`<div class="pill" style="align-self:flex-start">${lab(S.qi)}</div><div class="tbar"><i id="tb"></i></div><div class="pq">${esc(q.q)}</div>
   <div class="pbtns">${q.o.map((o,i)=>`<button class="c${i}" data-i="${i}">${SH[i]}<span>${esc(o)}</span></button>`).join('')}</div>`);
   app.querySelectorAll('.pbtns button').forEach(b=>b.onclick=()=>answer(+b.dataset.i));seenAt(S.qi);tickP()}
- else if(S.ph==='rev'){const ok=mine&&mine[0]===q.c;let tot=0;for(let i=0;i<=S.qi;i++){const x=P.a['q'+i];if(x&&x[0]===Q[i].c)tot+=pts(x[1])}
+ else if(S.ph==='rev'){const ok=mine&&mine[0]===q.c;let tot=0;for(let i=0;i<=S.qi;i++){const x=P.a['q'+i];if(counts(i)&&x&&x[0]===Q[i].c)tot+=pts(x[1])}
   shell(`<div class="big"><div><div class="badge ${ok?'ok':'bad'}">${ok?CHECK:mine?CROSS:CLOCK}</div><h2>${ok?'¡Correcto!':mine?'Esta vez no':'Se acabó el tiempo'}</h2>
-  ${ok?`<div class="score">+${pts(mine[1])}</div>`:`<div class="ans">La respuesta era: ${esc(q.o[q.c])}</div>`}<p style="margin:14px 0 22px">Llevas ${tot.toLocaleString('es')} puntos</p>
+  ${ok?(q.p?'':`<div class="score">+${pts(mine[1])}</div>`):`<div class="ans">La respuesta era: ${esc(q.o[q.c])}</div>`}<p style="margin:14px 0 22px">${q.p?'Era de práctica y no suma puntos.':`Llevas ${tot.toLocaleString('es')} puntos`}</p>
   <button class="btn" id="nx">${S.qi+1<N?'Siguiente pregunta':'Ver mi resultado'}</button></div></div>`);
   document.getElementById('nx').onclick=()=>{if(S.qi+1<N){S.qi++;S.ph='q'}else S.ph='end';rSolo()}}
- else{let tot=0,ok=0;for(let i=0;i<N;i++){const x=P.a['q'+i];if(x&&x[0]===Q[i].c){tot+=pts(x[1]);ok++}}
-  shell(`<div class="big"><div><h2>¡Gracias por jugar, ${esc(P.nm)}!</h2><p>Acertaste ${ok} de ${N}</p><div class="score" style="margin:12px 0">${tot.toLocaleString('es')}</div><p style="margin-bottom:22px">puntos</p>
+ else{let tot=0,ok=0;for(let i=0;i<N;i++){const x=P.a['q'+i];if(counts(i)&&x&&x[0]===Q[i].c){tot+=pts(x[1]);ok++}}
+  shell(`<div class="big"><div><h2>¡Gracias por jugar, ${esc(P.nm)}!</h2><p>Acertaste ${ok} de ${NR}</p><div class="score" style="margin:12px 0">${tot.toLocaleString('es')}</div><p style="margin-bottom:22px">puntos</p>
   <button class="btn" id="again">Jugar otra vez</button></div></div>`);document.getElementById('again').onclick=startSolo}}
 
 /* ---------- boot ---------- */
 function asPlayer(){mode='player';lastKey='';P={pk:pkey(),nm:'',g:'',a:{},seen:{},host:null,solo:false,linked:false,waitSince:Date.now()};rP();if(typeof Peer!=='undefined')connectHost();else{P.waitSince=0}}
-setInterval(()=>{if(mode==='host'&&H&&H.ph==='q'){if(Date.now()>=H.dl)endQ();else upd()}
+setInterval(()=>{if(mode==='host'&&H&&H.ph==='rev'&&!H.view){if(H.nx&&Date.now()>=H.nx)next();else upd()}
+ else if(mode==='host'&&H&&H.ph==='q'){if(Date.now()>=H.dl)endQ();else upd()}
  else if(mode==='player'&&P){if(P.solo)tickP();else if(P.nm&&!P.host)rP();else tickP()}},200);
-document.addEventListener('keydown',e=>{if(mode!=='host'||e.target.closest('input,button,textarea'))return;if(e.key==='Enter'||e.key===' '){e.preventDefault();next()}});
+document.addEventListener('keydown',e=>{if(mode!=='host'||e.target.closest('input,button,textarea'))return;if((e.key==='Enter'||e.key===' ')&&H&&H.ph!=='end'&&!H.view){e.preventDefault();next()}});
 if(JOIN)asPlayer();
 else if(typeof Peer==='undefined'){app.innerHTML='<div class="splash">No se pudo cargar el juego. Revisa la conexión a internet y recarga.</div>'}
 else startHost();
